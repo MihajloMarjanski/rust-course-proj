@@ -1,0 +1,89 @@
+\documentclass[conference]{IEEEtran}
+% \IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{minted}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage[serbian,english]{babel}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Izveštaj Rust projekta:\\Tura kroz evropske gradove}
+
+\author{\IEEEauthorblockN{Mihajlo Marjanski}
+\IEEEauthorblockA{E2 89/2024}
+}
+
+\maketitle
+
+\begin{abstract}
+This report addresses the Travelling Salesman Problem, applied to a set of European cities. A brute-force algorithm is used, which guarantees the optimal solution but is computationally expensive. Both sequential and parallel versions of the algorith were implemented in the Rust programming language, and execution times were compared. Results show that parallelization provides speedup only with a larger number of cities, whilst for a smaller set the overhead outweighs the benefits. The causes of these results are analyzed, and potential improvements are discussed.
+\end{abstract}
+\selectlanguage{serbian} 
+\begin{abstract}
+U ovom izveštaju se obradjuje problem trgovačkog putnika, primenjen na skup evropskih gradova. Koristeći algoritam grube sile koji garantuje optimalno rešenje. Implementirana je sekvencijalna i paralelna verzija algoritma programskog jezika Rust, a zatim su upoređeni rezultati vremenskih. Rezultati pokazuju da paralelizacija donosi ubrzanje kod većeg broja gradova, dok kod manjih skupova dolazi do gubitaka zbog troškova paralelne obrade. Diskutovani su uzroci rezultata i predložene mogućnosti za unapredjenje performansi.
+\end{abstract}
+\selectlanguage{english}
+
+\section{Uvod u problem}
+Problem koji se postavlja je problem pronalaženja najkraće moguće ture izmedju evropskih gradova, tako da se svaki poseti samo jednom, sa povratkom u početni. Ovo jeste problem trgovačkog putnika. Ovaj problem predstavlja optimalno obilaženje grafa čiji su čvorovi u našem slučaju gradovi a veze udaljenosti izmedju njih i kao takav poseduje razna rešenja. Neka su precizna, dolaze do optimalne putanje, ali su i vremenski zahtevna, dok za veće količine čvorova se koriste heuristička rešenja koja ne moraju doći do optimalne već do dovoljno dobre putanje.
+
+\section{Algoritam i implementacija}
+\subsection{Odabrani algoritam}
+Kao odabrani algoritam se koristiti algoritam baziran na gruboj sili. Ovaj algoritam se svodi na generisanje svih mogućih permutacija kretanja kroz čvorove i sračunavanja cene svake permutacije dok se ne pronadje najjeftinija. Ima jako lošu vremensku kompleksnost i to čak $n!$ ali nudi sigurnost u pronalaženju optimalne putanje.
+
+\subsection{Sekvencijalna implementacija}
+Kako bi implementirali ovo rešenje potrebno je da od datoteke koju smo dobili formiramo matricu udaljenosti. Matrica udaljenosti je kvadratna matrica koja sadrži udaljenosti izmedju parova gradova. Formalno definisano polje $M_i_j$ u matrici $M$ sadrži informaciju koliko je udaljeno mesto $i$ od mesta $j$. Kako bi formirali ovu matricu prvo redom učitavamo sve gradove iz datoteke i dodeljujemo im indekse. Nakon toga formiramo kvadratnu matricu iste veličine kao i broj gradova koji smo učitali i inicijalizujemo sva polja sa nulama. Prolazimo ponovo kroz podatke iz datoteke i gledamo sada parove gradova i njihove udaljenosti i na odgovarajuće indekse smeštamo informaciju o rastojanju izmedju dva mesta. Matrica je pravilno formirana ako su vrednosti u poljima simetričnau odnosu na glavnu dijagonalu a sama glavna dijagonala je popunjena nulama. Nakon svega ovoga možemo pristupiti pronalaženju putanje. Broj $n$, koji predstavlja broj gradova koji želimo da obidjemo, uzimamo kao argument komandne linije te kao početni grad uzimamo onaj sa nultim indeksom. Sada je potrebno da dodjemo do svake moguće rute u našem podskupu tako da se na kraju vratimo odakle smo pošli. Ovo postižemo tako što generišemo permutacije brojeva od 1 do $n$ i na njihov početak i kraj smeštamo broj 0. Kako smo generisali putanje možemo sada da prodjemo kroz njih i da, koristeći se matricom udaljenosti, sračunamo za svaku ukupno predjeni put pa i samim tim da pronadjemo minimalan predjeni put. 
+\subsection{Paralelizacija}
+Kako bi paralelizovali ovo rešenje potrebno je da utvrdimo koji bi to delovi bili adekvatni za izvesti u ovakvom režimu. Pa tako posao koji se nameće jeste računjanje predjenog puta neke rute kao i pronalaženje rute sa minimalni predjenim putem. Ovo se postiže time što sve rute podelimo ravnomerno izmedju niti i pustimo niti da sračunavaju predjeni put za rute koje su dobile. A zatim radimo redukciju za najmanju pronadjenu rutu izmedju svih niti. %Drugi posao koji se nameće jeste dopunjavanje permutacija sa nulama na početku i kraju. Ovaj posao se isto može ravnomerno raspodeliti izmedju niti tako da svaka nit dopunjuje svoj podskup permutacija.
+\section{Metrike i diskusija}
+\subsection{Rezultati merenja}
+Merenje vršimo na procesoru sa 6 jezgara i 12 niti. Prolazno vreme merimo programski koristeći vremenski modul standardne Rust biblioteke. Vreme u tabeli se sračunava kao prosek izmerenog vremena na 20 izvršavanja programa. Ubrzanje računamo po formuli $Ubrzanje=\frac{Sekvencijalno}{Paralelno}$ gde vrednost veća od 1 pokazuje pozitivno ubrzanje.
+\selectlanguage{serbian} 
+\FloatBarrier
+\begin{table}[h]
+\centering
+\caption{Poredjenje Sekvencijalnog i Paralelnog vremena izvršavanja}
+\begin{tabular}{@{}ccccl@{}}
+\toprule
+\textbf{Broj Gradova} & \textbf{Sekvencijalno (ms)} & \textbf{Paralelno (ms)} & \textbf{Ubrzanje} \\
+\midrule
+3   & 0.451  & 1.132  & 0.398 \\
+4   & 0.454  & 1.161 & 0.391 \\
+5   & 0.462  & 1.184 & 0.39 \\
+6   & 0.519  & 1.251 & 0.414 \\
+7   & 0.907  & 1.575 & 0.575 \\
+8   & 3.65  & 3.63  & 1.005 \\
+9   & 28.2  & 20.1 & 1.402 \\
+10  & 271.2  & 179.1 & 1.514 \\
+11  & 2859.4  & 1838.1 & 1.555 \\
+12  & 33349  & 21076 & 1.582 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\subsection{Diskusija}
+Nakon merenja mogu se primetiti 2 problema. Prvi je taj što za neke količine gradova dobijemo sporiji rezultat u paralelnom režimu od sekvencijalnog. To je zato što je cena paralelizacije za te situacije skuplja od ubrzanja koje se desi za tako mali broj gradova. Sa druge strane vidimo da ubrzanje pri većoj količini gradova konvergira i to čak u ne baš tako zavidno mesto. Analizom jednog izvršavanja nad skupom od 10 gradova dolazimo do zaključka i zašto. Uvidom u udeo vremena utrošenog na pojedine celine algoritma dolazimo do zaključka da je računanje predjenog puta i pronalaženje minimalne rute 43.5\% ukupnog vremena izvršavanja te da je zapravo najskuplji deo ove implementacije inicijalno generisanje ruta i to permutacije 44.9\% a još podešavanje početnog i krajnjeg grada 11.3\%. Ove celine algoritma bi se isto morale paralelizovati kako bi se došlo do daljeg ubrzanja. 
+
+\selectlanguage{serbian}
+\begin{thebibliography}{00}
+\bibitem{b1} Wikipedia contributors. Distance matrix, 2025. Accessed: 2025-07-21.
+\bibitem{b2} Wikipedia contributors. Speedup, 2025. Accessed: 2025-07-21.
+\bibitem{b3} Wikipedia contributors. Travelling salesman problem, 2025. Accessed: 2025-07-21.
+\bibitem{b4} Roger Nogales Giné. Different approaches to travelling salesman problem. Treball final de grau (bachelor’s thesis), Universitat de Barcelona, 2022.
+\bibitem{b5} W3Schools.com. Dsa the traveling salesman problem, 2025. Accessed: 2025-07-21.
+\end{thebibliography}
+\vspace{12pt}
+
+\end{document}
